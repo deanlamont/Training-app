@@ -932,6 +932,16 @@ function buildSlots(exercises) {
   return slots
 }
 
+// Options that load the shoulder in overhead or deep-stretch positions. When
+// "shoulder tight" is on, the SUGGESTED hint skips these (they're still pickable).
+const SHOULDER_STRESS = new Set([
+  'Nautilus PL Seated Press', 'Standing Barbell OHP', 'Cable Rope Overhead Extension',
+  'Tricep Overhead Extension', 'Dips with Knee Raise', 'Pull-up',
+  'Nautilus Lat Pulldown overhand', 'Nautilus PL Incline Bench', 'DB 45 Degree Incline',
+])
+const SHOULDER_KEY = 'shoulderTight'
+const readShoulderTight = () => { try { return localStorage.getItem(SHOULDER_KEY) === '1' } catch { return false } }
+
 function agoLabel(iso) {
   if (!iso) return 'never done'
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)
@@ -944,7 +954,7 @@ function optionTargetStr(o) {
 }
 
 function OptionSlot({
-  slot, sessionLogs, lastSessionLogs, lastDoneByEx,
+  slot, sessionLogs, lastSessionLogs, lastDoneByEx, shoulderTight,
   expandedId, setExpandedId, isLogged,
   onLogSet, onDeleteSet, onSkipSlot, supabaseSessionId,
 }) {
@@ -957,8 +967,11 @@ function OptionSlot({
   const lastOf = o => { const t = lastDoneByEx?.[o._exercise_id]; return t ? new Date(t).getTime() : 0 }
   let suggestedId = null
   if (lastDoneByEx) {
-    const sorted = [...slot.options].sort((a, b) => lastOf(a) - lastOf(b))
-    if (lastOf(sorted[0]) !== lastOf(sorted[sorted.length - 1])) suggestedId = sorted[0].id
+    const pool = shoulderTight ? slot.options.filter(o => !SHOULDER_STRESS.has(o.name)) : slot.options
+    const sorted = [...(pool.length ? pool : slot.options)].sort((a, b) => lastOf(a) - lastOf(b))
+    // With the shoulder flag on, always suggest a friendlier option; otherwise
+    // only hint when the options' histories actually differ.
+    if (shoulderTight || lastOf(sorted[0]) !== lastOf(sorted[sorted.length - 1])) suggestedId = sorted[0].id
   }
 
   const badge = chosen ? 'LOCKED IN' : slotSkipped ? 'SKIPPED' : 'PICK ONE'
@@ -1038,6 +1051,11 @@ function SessionScreen({
   const [expandedId, setExpandedId] = useState(null)
   const [showPeek, setShowPeek] = useState(false)
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false)
+  const [shoulderTight, setShoulderTight] = useState(readShoulderTight)
+  const toggleShoulder = () => setShoulderTight(v => {
+    try { localStorage.setItem(SHOULDER_KEY, v ? '0' : '1') } catch {}
+    return !v
+  })
 
   // Optional exercises are in the plan but don't gate completion — the progress
   // bar tracks the core work only, so skipping them still reads as a full day.
@@ -1165,6 +1183,10 @@ function SessionScreen({
       {/* Athlean coaching strip — always visible reminder of the rules */}
       <div style={{ flexShrink: 0, padding: '8px 18px', borderBottom: `0.5px solid ${C.border}`, background: C.innerBg, fontSize: 12, color: C.muted, letterSpacing: 0.3, lineHeight: 1.4 }}>
         form cuts the set · don't lighten for tempo · last set to technique failure
+        <button onClick={toggleShoulder}
+          style={{ marginLeft: 10, padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, letterSpacing: 1, fontFamily: 'inherit', cursor: 'pointer', background: 'none', color: shoulderTight ? C.acc : C.muted, border: `1px ${shoulderTight ? 'solid' : 'dashed'} ${shoulderTight ? C.acc : C.muted}` }}>
+          {shoulderTight ? 'SHOULDER TIGHT ✓' : 'SHOULDER TIGHT?'}
+        </button>
       </div>
 
       {/* Exercise list */}
@@ -1175,6 +1197,7 @@ function SessionScreen({
             sessionLogs={sessionLogs}
             lastSessionLogs={lastSessionLogs}
             lastDoneByEx={lastDoneByEx}
+            shoulderTight={shoulderTight}
             expandedId={expandedId}
             setExpandedId={setExpandedId}
             isLogged={isLogged}
