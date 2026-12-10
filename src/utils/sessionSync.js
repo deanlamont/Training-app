@@ -249,7 +249,7 @@ export async function fetchExerciseHistory(userId, exerciseUuids, excludeSession
       .in('exercise_id', exerciseUuids)
       .eq('sessions.user_id', userId)
       .not('sessions.completed_at', 'is', null)
-      .order('created_at', { referencedTable: 'sessions', ascending: false })
+      .order('logged_at', { ascending: false })
       .limit(1500)
     if (excludeSessionId) q = q.neq('session_id', excludeSessionId)
     const { data, error } = await q

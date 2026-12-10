@@ -108,20 +108,23 @@ function decideOne(ex, sets, hist = [], opts = {}) {
   // Only judge loaded lifts (bodyweight = 0 has nothing to drop).
   const lifted = work[0].w
   const minReps = ex.min ?? 0
-  if (lifted > 0 && minReps > 0 && work[0].reps < minReps) {
+  // A single-number target (8-8, 15-15) has no range to fall below, so only a
+  // real miss (2+ reps short) counts as "too heavy" — one rep short is noise.
+  const floorReps = ex.max === ex.min ? minReps - 2 : minReps
+  if (lifted > 0 && minReps > 0 && work[0].reps < floorReps) {
     const prev = hist[0]
-    if (prev && prev.firstReps < minReps && sameWeight(prev.weight, lifted)) {
+    if (prev && prev.firstReps < floorReps && sameWeight(prev.weight, lifted)) {
       const next = roundHalf(lifted * DELOAD_FACTOR)
       return {
         nextWeight: next,
         status: 'deload',
-        note: `below ${minReps} reps two sessions running → -10% to ${next}lb, rebuild from here`,
+        note: `under ${floorReps} reps two sessions running → -10% to ${next}lb, rebuild from here`,
       }
     }
     return {
       nextWeight: baseW,
       status: 'hold',
-      note: `below ${minReps} reps — miss again next time and the weight drops 10%`,
+      note: `under ${floorReps} reps — miss again next time and the weight drops 10%`,
     }
   }
 
