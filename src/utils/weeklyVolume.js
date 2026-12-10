@@ -13,7 +13,7 @@ import { supabase } from './supabaseClient.js'
 export const VOLUME_TARGETS = [
   { key: 'chest',      label: 'Chest',      target: 12 },
   { key: 'back',       label: 'Back',       target: 16 },
-  { key: 'side_delt',  label: 'Side delts', target: 12 },
+  { key: 'side_delt',  label: 'Side delts', target: 8 },
   { key: 'rear_delt',  label: 'Rear delts', target: 8 },
   { key: 'biceps',     label: 'Biceps',     target: 8 },
   { key: 'triceps',    label: 'Triceps',    target: 6 },
