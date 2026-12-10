@@ -19,16 +19,17 @@ import {
   fetchMostRecentSessionAny,
   fetchPreviousSessionForDay,
   fetchLastDoneByExercise,
+  fetchExerciseHistory,
 } from './utils/sessionSync'
 import { loadWeeklyVolume, weekLabel } from './utils/weeklyVolume'
-import { computeNextTargets } from './utils/progression'
+import { computeNextTargets, blockStatus, restartBlock } from './utils/progression'
 import { subscribe as subscribeQueue, getStatus as getQueueStatus, clearFailed, enqueueWrite } from './utils/writeQueue'
 
 const APP_VERSION = 'v2026-11-05-option-slots'
 
 // Reference days are read-only notes screens, not logged workouts (no session
 // row, no progression, no localStorage backstop).
-const REFERENCE_DAY_KEYS = new Set(['day_5', 'tennis_prep'])
+const REFERENCE_DAY_KEYS = new Set(['day_5', 'tennis_prep', 'weight_retest'])
 
 // ─── Active-session localStorage backstop ────────────────────────────────────
 // iOS Safari kills background tabs aggressively, wiping React state. Mirror
@@ -347,6 +348,28 @@ function formatLastSets(lastSets) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Home Screen
 // ═══════════════════════════════════════════════════════════════════════════
+function BlockBanner() {
+  const [st, setSt] = useState(() => blockStatus())
+  return (
+    <div style={{ marginBottom: 14, background: st.deload ? C.accLight : C.surface, border: `1px solid ${st.deload ? C.acc : C.border}`, borderRadius: 16, padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div>
+        <div style={{ fontSize: 13, color: st.deload ? C.acc : C.sub, letterSpacing: 2, fontWeight: 800 }}>
+          {st.deload ? 'DELOAD WEEK' : `BLOCK WEEK ${st.week} OF 5`}
+        </div>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 3, lineHeight: 1.4 }}>
+          {st.deload
+            ? 'Lift ~10% lighter, 1 fewer set per exercise, stop 3+ reps short of failure. Weights hold — nothing goes up or down this week.'
+            : 'Weeks 1-4: build. Week 5 is a deload.'}
+        </div>
+      </div>
+      <button onClick={() => { restartBlock(); setSt(blockStatus()) }}
+        style={{ background: 'none', border: `0.5px solid ${C.border}`, borderRadius: 999, color: C.sub, fontSize: 11, fontWeight: 700, letterSpacing: 1, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+        {st.deload ? 'DONE → WK 1' : 'RESTART'}
+      </button>
+    </div>
+  )
+}
+
 function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, onWeights, hasActiveSession, activeSessionKey, onResumeSession, onRecover, onMobility, onHomeWorkout, onLibrary, userEmail, onSignOut }) {
   // Most recent completed session per day — replaces the cycle counter, which
   // had drifted badly out of sync between days and told the user nothing.
@@ -358,6 +381,7 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
   const mainDays = days.filter(d => !REFERENCE_DAY_KEYS.has(d.key))
   const optDay = days.find(d => d.key === 'day_5')
   const tennisDay = days.find(d => d.key === 'tennis_prep')
+  const retestDay = days.find(d => d.key === 'weight_retest')
   const [expandedIdx, setExpandedIdx] = useState(null)
   const recentHistory = history.slice(0, 3)
 
@@ -383,6 +407,10 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
           </div>
         )}
       </div>
+
+      {/* 5-week training block. Week 5 is a deload: targets hold, lift ~10% lighter,
+          one set fewer per exercise, stop 3+ reps short of failure. */}
+      <BlockBanner />
 
       {/* Weekly volume board — hard sets logged this Mon-Sun week against the
           per-muscle targets. The number that actually drives programming. */}
@@ -482,6 +510,17 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
             <div style={{ fontSize: 15, color: C.sub, marginTop: 2 }}>{tennisDay.sub}</div>
           </div>
           <div style={{ fontSize: 15, color: C.orange, fontWeight: 'bold', letterSpacing: 1 }}>DAILY</div>
+        </button>
+      )}
+
+      {retestDay && (
+        <button onClick={() => onStart('weight_retest')}
+          style={{ width: '100%', marginBottom: 12, padding: '18px 20px', background: C.surface, border: `0.5px solid ${C.blue}`, borderLeft: `3px solid ${C.blue}`, borderRadius: 14, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: C.text }}>{retestDay.label}</div>
+            <div style={{ fontSize: 15, color: C.sub, marginTop: 2 }}>{retestDay.sub}</div>
+          </div>
+          <div style={{ fontSize: 15, color: C.blue, fontWeight: 'bold', letterSpacing: 1 }}>HOW-TO</div>
         </button>
       )}
 
@@ -2150,9 +2189,12 @@ export default function App() {
     }, 600)
   }
 
-  function finishSessionClick() {
-    const day = split[dayKey]
-    const result = computeNextTargets(sessionExercises, sessionLogs, currentCycle)
+  async function finishSessionClick() {
+    // Back-off rules need each lift's recent history; if it can't be fetched
+    // (offline) progression falls back to the plain +5 / hold rules.
+    const ids = sessionExercises.map(e => e._exercise_id).filter(Boolean)
+    const history = user ? await fetchExerciseHistory(user.id, ids, supabaseSessionId) : {}
+    const result = computeNextTargets(sessionExercises, sessionLogs, currentCycle, history, { deloadWeek: blockStatus().deload })
     setSessionResult(result)
     setSessionScreen('results')
   }
