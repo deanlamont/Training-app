@@ -13,16 +13,18 @@ import { supabase } from './supabaseClient.js'
 export const VOLUME_TARGETS = [
   { key: 'chest',      label: 'Chest',      target: 12 },
   { key: 'back',       label: 'Back',       target: 16 },
-  { key: 'side_delt',  label: 'Side delts', target: 12 },
+  { key: 'side_delt',  label: 'Side delts', target: 8 },
   { key: 'rear_delt',  label: 'Rear delts', target: 8 },
   { key: 'biceps',     label: 'Biceps',     target: 8 },
   { key: 'triceps',    label: 'Triceps',    target: 6 },
   { key: 'shoulders',  label: 'Overhead',   target: 6 },
   { key: 'quads',      label: 'Quads',      target: 8 },
   { key: 'hamstrings', label: 'Hamstrings', target: 6 },
-  { key: 'glutes',     label: 'Glutes',     target: 6 },
+  { key: 'glutes',     label: 'Glutes',     target: 9 },
   { key: 'core',       label: 'Core',       target: 6 },
   { key: 'calves',     label: 'Calves',     target: 6 },
+  { key: 'rotator_cuff', label: 'Rotator cuff', target: 4 },
+  { key: 'forearms',   label: 'Forearms',   target: 4 },
 ]
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
