@@ -5,8 +5,10 @@
 -- non-optional core, and little hip/glute/calf work.
 --
 --   Push A + B : Cable External Rotation 2x15 (warm-up, first exercise)
---                Core slot: Pallof Press / Landmine Rotation, 3 sets (now core)
 --                Calf Raises 3x15
+--   Core (Pallof Press / Landmine Rotation, 3 sets, pick one) goes on the
+--   LIGHTER days only: Push B (16 core sets) and Pull B. Push A keeps Landmine
+--   Rotation as an optional extra.
 --   Pull A + B : Forearms slot: Wrist Extensions / Reverse Curls, 2 sets
 --                Hip Abductor Machine 3x12-15
 --   Pull B     : Glutes slot: Hip Thrust / Hip Thrust Machine, 3 sets
@@ -35,7 +37,6 @@ update split_day_exercises sde
    set option_group = t.grp,
        optional     = false
   from (values
-    ('push_a', 'Landmine Rotation', 'Core'),
     ('push_b', 'Landmine Rotation', 'Core'),
     ('pull_b', 'Hip Thrust',        'Glutes')
   ) as t(day_key, exercise, grp)
@@ -57,7 +58,6 @@ select sd.id, e.id, 'straight', v.sets, v.rmin, v.rmax,
 from (values
   -- ── PUSH A ──
   ('push_a',null::text,'Cable External Rotation',2::int,15::int,15::int,0::int,'ext_rot', '/side. Elbow pinned to your side, forearm sweeps outward. Light and slow — warm-up for the rotator cuff.'::text),
-  ('push_a','Core',    'Pallof Press',             3, 10, 12, 1110, 'pallof',   '/side. Press straight out and hold 2s, resist the cable pulling you to rotate.'),
   ('push_a',null,      'Calf Raises',              3, 15, 15, 1112, 'calf',     'Seated or standing. 3s lowering, full stretch at the bottom, pause at the top. Between sets of the main lift.'),
   -- ── PUSH B ──
   ('push_b',null,      'Cable External Rotation',  2, 15, 15, 0,    'ext_rot',  '/side. Elbow pinned to your side, forearm sweeps outward. Light and slow — warm-up for the rotator cuff.'),
@@ -71,7 +71,9 @@ from (values
   ('pull_b','Forearms','Wrist Extensions',         2, 12, 15, 1110, 'wrist_ext','Forearm on a bench, palm down, lift the back of the hand. Slow. Protects the elbow from racquet + curl load.'),
   ('pull_b','Forearms','Reverse Curls',            2, 10, 12, 1111, 'rev_curl', 'Overhand grip on the EZ bar. Strict, no swinging.'),
   ('pull_b',null,      'Hip Abductor Machine',     3, 12, 15, 1112, 'hip_abd',  'Pause at the widest point. Lateral hip strength for court movement.'),
-  ('pull_b','Glutes',  'Hip Thrust Machine',       3, 8,  12, 1113, 'ht_machine','Full lockout every rep, 2s squeeze at the top.')
+  ('pull_b','Glutes',  'Hip Thrust Machine',       3, 8,  12, 1113, 'ht_machine','Full lockout every rep, 2s squeeze at the top.'),
+  ('pull_b','Core',    'Pallof Press',             3, 10, 12, 1114, 'pallof',   '/side. Press straight out and hold 2s, resist the cable pulling you to rotate.'),
+  ('pull_b','Core',    'Landmine Rotation',        3, 10, 12, 1115, 'lm_rot',   '/side. Arc the bar side to side, pivot the back foot, hips and chest turn together. Arms stay long.')
 ) as v(day_key, grp, exercise, sets, rmin, rmax, ord, code, note)
 join split_days sd on sd.day_key = v.day_key
                   and sd.user_id = (select id from auth.users where email = 'chadleydean@gmail.com')
