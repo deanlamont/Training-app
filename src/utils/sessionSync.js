@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient.js'
 import { enqueueWrite } from './writeQueue.js'
+import { summarizeSession } from './progression.js'
 
 /**
  * Creates a Supabase `sessions` row at the start of a workout.
@@ -229,6 +230,50 @@ export async function fetchLastDoneByExercise(userId, exerciseUuids, excludeSess
   } catch (e) {
     console.error('[fetchLastDoneByExercise] failed', e)
     return null
+  }
+}
+
+/**
+ * Last few completed sessions per exercise (newest first), summarized for the
+ * progression back-off rules. Shared across days — an exercise on two days has
+ * one history. Returns { [exerciseUuid]: [{weight, firstReps, totalReps}, ...] }
+ * (up to `perExercise` sessions), or {} on failure so progression falls back to
+ * the plain rules.
+ */
+export async function fetchExerciseHistory(userId, exerciseUuids, excludeSessionId = null, perExercise = 2) {
+  if (!supabase || !userId || !exerciseUuids?.length) return {}
+  try {
+    let q = supabase
+      .from('set_logs')
+      .select('exercise_id, session_id, set_number, set_type, weight, reps, sessions!inner(user_id, session_date, created_at, completed_at)')
+      .in('exercise_id', exerciseUuids)
+      .eq('sessions.user_id', userId)
+      .not('sessions.completed_at', 'is', null)
+      .order('created_at', { referencedTable: 'sessions', ascending: false })
+      .limit(1500)
+    if (excludeSessionId) q = q.neq('session_id', excludeSessionId)
+    const { data, error } = await q
+    if (error) throw error
+
+    // exercise -> session -> {created, sets}
+    const byEx = {}
+    for (const r of data ?? []) {
+      const ex = (byEx[r.exercise_id] ??= {})
+      const sess = (ex[r.session_id] ??= { created: r.sessions?.created_at ?? '', sets: [] })
+      sess.sets.push(r)
+    }
+    const out = {}
+    for (const [exId, sessions] of Object.entries(byEx)) {
+      out[exId] = Object.values(sessions)
+        .sort((a, b) => (a.created < b.created ? 1 : -1))
+        .map(s => summarizeSession(s.sets))
+        .filter(Boolean)
+        .slice(0, perExercise)
+    }
+    return out
+  } catch (e) {
+    console.error('[fetchExerciseHistory] failed', e)
+    return {}
   }
 }
 
