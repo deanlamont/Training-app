@@ -20,9 +20,11 @@ export const VOLUME_TARGETS = [
   { key: 'shoulders',  label: 'Overhead',   target: 6 },
   { key: 'quads',      label: 'Quads',      target: 8 },
   { key: 'hamstrings', label: 'Hamstrings', target: 6 },
-  { key: 'glutes',     label: 'Glutes',     target: 6 },
+  { key: 'glutes',     label: 'Glutes',     target: 9 },
   { key: 'core',       label: 'Core',       target: 6 },
   { key: 'calves',     label: 'Calves',     target: 6 },
+  { key: 'rotator_cuff', label: 'Rotator cuff', target: 4 },
+  { key: 'forearms',   label: 'Forearms',   target: 4 },
 ]
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
