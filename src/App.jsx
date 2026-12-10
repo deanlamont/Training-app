@@ -29,7 +29,7 @@ const APP_VERSION = 'v2026-11-05-option-slots'
 
 // Reference days are read-only notes screens, not logged workouts (no session
 // row, no progression, no localStorage backstop).
-const REFERENCE_DAY_KEYS = new Set(['day_5', 'tennis_prep'])
+const REFERENCE_DAY_KEYS = new Set(['day_5', 'tennis_prep', 'weight_retest'])
 
 // ─── Active-session localStorage backstop ────────────────────────────────────
 // iOS Safari kills background tabs aggressively, wiping React state. Mirror
@@ -381,6 +381,7 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
   const mainDays = days.filter(d => !REFERENCE_DAY_KEYS.has(d.key))
   const optDay = days.find(d => d.key === 'day_5')
   const tennisDay = days.find(d => d.key === 'tennis_prep')
+  const retestDay = days.find(d => d.key === 'weight_retest')
   const [expandedIdx, setExpandedIdx] = useState(null)
   const recentHistory = history.slice(0, 3)
 
@@ -509,6 +510,17 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
             <div style={{ fontSize: 15, color: C.sub, marginTop: 2 }}>{tennisDay.sub}</div>
           </div>
           <div style={{ fontSize: 15, color: C.orange, fontWeight: 'bold', letterSpacing: 1 }}>DAILY</div>
+        </button>
+      )}
+
+      {retestDay && (
+        <button onClick={() => onStart('weight_retest')}
+          style={{ width: '100%', marginBottom: 12, padding: '18px 20px', background: C.surface, border: `0.5px solid ${C.blue}`, borderLeft: `3px solid ${C.blue}`, borderRadius: 14, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: C.text }}>{retestDay.label}</div>
+            <div style={{ fontSize: 15, color: C.sub, marginTop: 2 }}>{retestDay.sub}</div>
+          </div>
+          <div style={{ fontSize: 15, color: C.blue, fontWeight: 'bold', letterSpacing: 1 }}>HOW-TO</div>
         </button>
       )}
 
