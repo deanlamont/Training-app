@@ -25,11 +25,27 @@ import { loadWeeklyVolume, weekLabel } from './utils/weeklyVolume'
 import { computeNextTargets, blockStatus, restartBlock } from './utils/progression'
 import { subscribe as subscribeQueue, getStatus as getQueueStatus, clearFailed, enqueueWrite } from './utils/writeQueue'
 
-const APP_VERSION = 'v2026-11-05-option-slots'
+const APP_VERSION = 'v2026-12-13-tennis-plan'
 
 // Reference days are read-only notes screens, not logged workouts (no session
 // row, no progression, no localStorage backstop).
 const REFERENCE_DAY_KEYS = new Set(['day_5', 'tennis_prep', 'weight_retest'])
+
+// ─── Training plans ──────────────────────────────────────────────────────────
+// Two 4-day push/pull plans live side by side in split_days. Tennis + Lifting
+// days use a 'tn_' day_key prefix; everything else (Push/Pull A/B and the
+// 3-day Full Body days) belongs to the Lifting plan. The choice is a device
+// preference, remembered in localStorage.
+const PLAN_KEY = 'swolebro_plan'
+const PLANS = [
+  { id: 'lifting', label: 'Lifting',          sub: 'Size · Strength · Physique' },
+  { id: 'tennis',  label: 'Tennis + Lifting', sub: 'Rotation · Legs · Power' },
+]
+const isTennisPlanDay = key => typeof key === 'string' && key.startsWith('tn_')
+const dayInPlan = (key, plan) => (plan === 'tennis') === isTennisPlanDay(key)
+function readPlan() {
+  try { return localStorage.getItem(PLAN_KEY) === 'tennis' ? 'tennis' : 'lifting' } catch { return 'lifting' }
+}
 
 // ─── Active-session localStorage backstop ────────────────────────────────────
 // iOS Safari kills background tabs aggressively, wiping React state. Mirror
@@ -370,7 +386,7 @@ function BlockBanner() {
   )
 }
 
-function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, onWeights, hasActiveSession, activeSessionKey, onResumeSession, onRecover, onMobility, onHomeWorkout, onLibrary, userEmail, onSignOut }) {
+function HomeScreen({ split, progress, history, weeklyVolume, plan, onPlanChange, onStart, onEdit, onWeights, hasActiveSession, activeSessionKey, onResumeSession, onRecover, onMobility, onHomeWorkout, onLibrary, userEmail, onSignOut }) {
   // Most recent completed session per day — replaces the cycle counter, which
   // had drifted badly out of sync between days and told the user nothing.
   const lastByDay = {}
@@ -378,7 +394,7 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
     if (h.dayKey && !lastByDay[h.dayKey]) lastByDay[h.dayKey] = h.date
   }
   const days = Object.values(split)
-  const mainDays = days.filter(d => !REFERENCE_DAY_KEYS.has(d.key))
+  const mainDays = days.filter(d => !REFERENCE_DAY_KEYS.has(d.key) && dayInPlan(d.key, plan))
   const optDay = days.find(d => d.key === 'day_5')
   const tennisDay = days.find(d => d.key === 'tennis_prep')
   const retestDay = days.find(d => d.key === 'weight_retest')
@@ -479,6 +495,20 @@ function HomeScreen({ split, progress, history, weeklyVolume, onStart, onEdit, o
           })}
         </div>
       )}
+
+      <div style={{ fontSize: 15, color: C.muted, letterSpacing: 2, marginBottom: 10, fontWeight: 'bold' }}>4-DAY PLAN</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 20 }}>
+        {PLANS.map(p => {
+          const on = plan === p.id
+          return (
+            <button key={p.id} onClick={() => onPlanChange(p.id)}
+              style={{ background: on ? C.accLight : C.surface, border: `1px solid ${on ? C.acc : C.border}`, borderRadius: 14, padding: '14px 14px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+              <div style={{ fontSize: 17, fontWeight: 800, color: on ? C.acc : C.text }}>{p.label}</div>
+              <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>{p.sub}</div>
+            </button>
+          )
+        })}
+      </div>
 
       <div style={{ fontSize: 15, color: C.muted, letterSpacing: 2, marginBottom: 12, fontWeight: 'bold' }}>SELECT TODAY'S SESSION</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
@@ -1514,9 +1544,9 @@ function NumInput({ value, onCommit, width = 58, size = 18, color, placeholder =
   )
 }
 
-function WeightsScreen({ split, onChange, onChangeReps, onBack }) {
+function WeightsScreen({ split, plan, onChange, onChangeReps, onBack }) {
   const [openDay, setOpenDay] = useState(null)
-  const days = Object.values(split).filter(d => !REFERENCE_DAY_KEYS.has(d.key))
+  const days = Object.values(split).filter(d => !REFERENCE_DAY_KEYS.has(d.key) && dayInPlan(d.key, plan))
   const step = 5
 
   return (
@@ -2066,6 +2096,11 @@ export default function App() {
   // (iOS Safari constantly does this in the background) doesn't lose in-flight
   // sets. Cloud writes are still the source of truth at session end; this is
   // a backstop for the in-progress window. Cleared on saveAndGoHome.
+  const [plan, setPlan] = useState(readPlan)
+  function changePlan(p) {
+    setPlan(p)
+    try { localStorage.setItem(PLAN_KEY, p) } catch {}
+  }
   const [dayKey, setDayKey]                   = useState(() => readActiveSession()?.dayKey ?? null)
   const [sessionLogs, setSessionLogs]         = useState(() => readActiveSession()?.sessionLogs ?? {})
   const [sessionExercises, setSessionExercises] = useState(() => readActiveSession()?.sessionExercises ?? [])
@@ -2322,6 +2357,7 @@ export default function App() {
       <SyncPill />
       {screen === 'home' && (
         <HomeScreen split={split} progress={progress} history={history} weeklyVolume={weeklyVolume}
+          plan={plan} onPlanChange={changePlan}
           onStart={startSession} onEdit={() => setScreen('edit')} onWeights={() => setScreen('weights')}
           hasActiveSession={hasActiveSession} activeSessionKey={dayKey}
           onResumeSession={() => setScreen('session')} onRecover={recoverLatest}
@@ -2343,7 +2379,7 @@ export default function App() {
         <ReferenceScreen day={split[dayKey]} onBack={() => setScreen('home')} />
       )}
       {screen === 'weights' && (
-        <WeightsScreen split={split} onChange={changeProgramWeight} onChangeReps={changeProgramReps} onBack={() => setScreen('home')} />
+        <WeightsScreen split={split} plan={plan} onChange={changeProgramWeight} onChangeReps={changeProgramReps} onBack={() => setScreen('home')} />
       )}
       {screen === 'edit' && (
         <EditScreen split={split} onSave={async s => {

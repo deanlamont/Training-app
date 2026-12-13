@@ -185,7 +185,7 @@ async function mirrorWeightsToSharedDays(userId, sourceSplitDayId, sourceTargetR
   if (mErr) console.warn('[mirrorWeightsToSharedDays]', mErr)
 }
 
-const DAY_ORDER = { push_a: 1, push_b: 2, pull_a: 3, pull_b: 4, day_5: 5, tennis_prep: 6, full_body_1: 7, full_body_2: 8, full_body_3: 9 }
+const DAY_ORDER = { push_a: 1, push_b: 2, pull_a: 3, pull_b: 4, day_5: 5, tennis_prep: 6, full_body_1: 7, full_body_2: 8, full_body_3: 9, tn_push_a: 10, tn_pull_a: 11, tn_push_b: 12, tn_pull_b: 13 }
 
 /**
  * Quick weight edit: upserts one exercise's current-week target on its day and
