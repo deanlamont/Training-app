@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, Fragment } from 'react'
 import { supabase } from './utils/supabaseClient'
 import {
   loadProgramFromSupabase,
@@ -25,7 +25,7 @@ import { loadWeeklyVolume, weekLabel } from './utils/weeklyVolume'
 import { computeNextTargets, blockStatus, restartBlock } from './utils/progression'
 import { subscribe as subscribeQueue, getStatus as getQueueStatus, clearFailed, enqueueWrite } from './utils/writeQueue'
 
-const APP_VERSION = 'v2026-12-13-tennis-plan'
+const APP_VERSION = 'v2026-12-24-body-part-headers'
 
 // Reference days are read-only notes screens, not logged workouts (no session
 // row, no progression, no localStorage backstop).
@@ -984,6 +984,52 @@ function ExerciseCard({ ex, sets, lastSets, expanded, onExpand, onLogSet, onDele
 // log sets on one and the rest are skipped. Each option keeps its own weight
 // and progression, so rotating for joint health never resets a lift.
 // ═══════════════════════════════════════════════════════════════════════════
+// ─── Body-part grouping ──────────────────────────────────────────────────────
+// Every exercise on the session screen sits under a body-part header. The part
+// comes from the exercise's muscle_group in the catalog, so new exercises group
+// themselves. "Pick one" slots whose label names a body part or movement
+// (Power, Rotation, Overhead...) are pinned to the right part.
+const BODY_PART = {
+  chest: 'Chest', back: 'Back',
+  shoulders: 'Shoulders', side_delt: 'Shoulders', rear_delt: 'Shoulders', rotator_cuff: 'Shoulders',
+  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+  quads: 'Legs', hamstrings: 'Legs', lower_body: 'Legs', calves: 'Legs',
+  glutes: 'Glutes', core: 'Core', full_body: 'Full body',
+}
+const SLOT_BODY_PART = {
+  power: 'Legs', jump: 'Legs', 'single-leg': 'Legs', quads: 'Legs',
+  rotation: 'Core', core: 'Core',
+  overhead: 'Shoulders', 'shoulder press': 'Shoulders', press: 'Shoulders', 'rear delt': 'Shoulders',
+  row: 'Back', 'back width': 'Back',
+  'chest accessory': 'Chest',
+}
+function exerciseBodyPart(ex) {
+  const raw = ex?.muscle
+  if (!raw) return null
+  return BODY_PART[raw] ?? (raw.charAt(0).toUpperCase() + raw.slice(1).replace(/_/g, ' '))
+}
+function slotBodyPart(slot) {
+  const pinned = slot.label ? SLOT_BODY_PART[slot.label.toLowerCase()] : null
+  if (pinned) return pinned
+  // Otherwise the most common part among the options (first listed wins a tie).
+  const counts = new Map()
+  for (const o of slot.options) {
+    const bp = exerciseBodyPart(o)
+    if (bp) counts.set(bp, (counts.get(bp) ?? 0) + 1)
+  }
+  let best = null, bestN = 0
+  for (const [bp, n] of counts) if (n > bestN) { best = bp; bestN = n }
+  return best
+}
+function BodyPartHeader({ part }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 4px 10px' }}>
+      <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2, color: C.acc }}>{part.toUpperCase()}</div>
+      <div style={{ flex: 1, height: 1, background: C.border }} />
+    </div>
+  )
+}
+
 function buildSlots(exercises) {
   const slots = []
   const byGroup = {}
@@ -1260,8 +1306,15 @@ function SessionScreen({
 
       {/* Exercise list */}
       <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '12px 14px 12px', background: C.bg }}>
-        {slots.map(slot => slot.options.length > 1 ? (
-          <OptionSlot key={slot.key}
+        {slots.map((slot, si) => {
+          const part = slotBodyPart(slot)
+          const showPart = part && part !== (si > 0 ? slotBodyPart(slots[si - 1]) : null)
+          return (
+          <Fragment key={slot.key}>
+          {showPart && <BodyPartHeader part={part} />}
+          {slot.options.length > 1 ? (
+          <OptionSlot
+
             slot={slot}
             sessionLogs={sessionLogs}
             lastSessionLogs={lastSessionLogs}
@@ -1290,7 +1343,10 @@ function SessionScreen({
               supabaseSessionId={supabaseSessionId}
             />
           )
-        })())}
+        })()}
+          </Fragment>
+          )
+        })}
 
         <button onClick={() => setShowCompleteConfirm(true)}
           disabled={loggedCount === 0}
