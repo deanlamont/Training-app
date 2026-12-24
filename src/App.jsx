@@ -1003,6 +1003,20 @@ const SLOT_BODY_PART = {
   row: 'Back', 'back width': 'Back',
   'chest accessory': 'Chest',
 }
+// Finer label for the row itself (what the exercise works), so Side Delts and
+// Overhead Press read as separate things under the same Shoulders header.
+const SUB_PART = {
+  shoulders: 'Overhead Press', side_delt: 'Side Delts', rear_delt: 'Rear Delts', rotator_cuff: 'Rotator Cuff',
+  quads: 'Quads', hamstrings: 'Hamstrings', lower_body: 'Legs', calves: 'Calves',
+}
+function exerciseSubPart(ex) {
+  const raw = ex?.muscle
+  if (!raw) return null
+  return SUB_PART[raw] ?? exerciseBodyPart(ex)
+}
+// Friendlier titles for pick-one slots (stored labels stay short in the database).
+const SLOT_TITLE = { overhead: 'Overhead Press', 'rear delt': 'Rear Delts', 'shoulder press': 'Overhead Press' }
+const slotTitle = label => SLOT_TITLE[label.toLowerCase()] ?? label
 function exerciseBodyPart(ex) {
   const raw = ex?.muscle
   if (!raw) return null
@@ -1094,7 +1108,7 @@ function OptionSlot({
   return (
     <div style={{ border: `1px dashed ${C.border}`, borderRadius: 18, padding: '10px 8px 2px', marginBottom: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 8px' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub }}>{slot.label.toUpperCase()}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub }}>{slotTitle(slot.label).toUpperCase()}</div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: chosen ? C.acc : C.muted, border: `1px ${chosen ? 'solid' : 'dashed'} ${chosen ? C.acc : C.muted}`, borderRadius: 999, padding: '2px 8px' }}>{badge}</div>
       </div>
 
@@ -1330,7 +1344,12 @@ function SessionScreen({
           />
         ) : (() => {
           const ex = slot.options[0]
+          const sub = exerciseSubPart(ex)
           return (
+            <>
+            {sub && sub !== part && (
+              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub, padding: '0 8px 6px' }}>{sub.toUpperCase()}</div>
+            )}
             <ExerciseCard key={ex.id}
               ex={ex}
               sets={sessionLogs[ex.id] || []}
@@ -1342,6 +1361,7 @@ function SessionScreen({
               onSkip={() => skipExercise(ex.id)}
               supabaseSessionId={supabaseSessionId}
             />
+            </>
           )
         })()}
           </Fragment>
