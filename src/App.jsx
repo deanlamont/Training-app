@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, Fragment } from 'react'
 import { supabase } from './utils/supabaseClient'
 import {
   loadProgramFromSupabase,
@@ -25,7 +25,7 @@ import { loadWeeklyVolume, weekLabel } from './utils/weeklyVolume'
 import { computeNextTargets, blockStatus, restartBlock } from './utils/progression'
 import { subscribe as subscribeQueue, getStatus as getQueueStatus, clearFailed, enqueueWrite } from './utils/writeQueue'
 
-const APP_VERSION = 'v2026-12-13-tennis-plan'
+const APP_VERSION = 'v2026-12-24-body-part-headers'
 
 // Reference days are read-only notes screens, not logged workouts (no session
 // row, no progression, no localStorage backstop).
@@ -984,6 +984,66 @@ function ExerciseCard({ ex, sets, lastSets, expanded, onExpand, onLogSet, onDele
 // log sets on one and the rest are skipped. Each option keeps its own weight
 // and progression, so rotating for joint health never resets a lift.
 // ═══════════════════════════════════════════════════════════════════════════
+// ─── Body-part grouping ──────────────────────────────────────────────────────
+// Every exercise on the session screen sits under a body-part header. The part
+// comes from the exercise's muscle_group in the catalog, so new exercises group
+// themselves. "Pick one" slots whose label names a body part or movement
+// (Power, Rotation, Overhead...) are pinned to the right part.
+const BODY_PART = {
+  chest: 'Chest', back: 'Back',
+  shoulders: 'Shoulders', side_delt: 'Shoulders', rear_delt: 'Shoulders', rotator_cuff: 'Shoulders',
+  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms',
+  quads: 'Legs', hamstrings: 'Legs', lower_body: 'Legs', calves: 'Legs',
+  glutes: 'Glutes', core: 'Core', full_body: 'Full body',
+}
+const SLOT_BODY_PART = {
+  power: 'Legs', jump: 'Legs', 'single-leg': 'Legs', quads: 'Legs',
+  rotation: 'Core', core: 'Core',
+  overhead: 'Shoulders', 'shoulder press': 'Shoulders', press: 'Shoulders', 'rear delt': 'Shoulders',
+  row: 'Back', 'back width': 'Back',
+  'chest accessory': 'Chest',
+}
+// Finer label for the row itself (what the exercise works), so Side Delts and
+// Overhead Press read as separate things under the same Shoulders header.
+const SUB_PART = {
+  shoulders: 'Overhead Press', side_delt: 'Side Delts', rear_delt: 'Rear Delts', rotator_cuff: 'Rotator Cuff',
+  quads: 'Quads', hamstrings: 'Hamstrings', lower_body: 'Legs', calves: 'Calves',
+}
+function exerciseSubPart(ex) {
+  const raw = ex?.muscle
+  if (!raw) return null
+  return SUB_PART[raw] ?? exerciseBodyPart(ex)
+}
+// Friendlier titles for pick-one slots (stored labels stay short in the database).
+const SLOT_TITLE = { overhead: 'Overhead Press', 'rear delt': 'Rear Delts', 'shoulder press': 'Overhead Press' }
+const slotTitle = label => SLOT_TITLE[label.toLowerCase()] ?? label
+function exerciseBodyPart(ex) {
+  const raw = ex?.muscle
+  if (!raw) return null
+  return BODY_PART[raw] ?? (raw.charAt(0).toUpperCase() + raw.slice(1).replace(/_/g, ' '))
+}
+function slotBodyPart(slot) {
+  const pinned = slot.label ? SLOT_BODY_PART[slot.label.toLowerCase()] : null
+  if (pinned) return pinned
+  // Otherwise the most common part among the options (first listed wins a tie).
+  const counts = new Map()
+  for (const o of slot.options) {
+    const bp = exerciseBodyPart(o)
+    if (bp) counts.set(bp, (counts.get(bp) ?? 0) + 1)
+  }
+  let best = null, bestN = 0
+  for (const [bp, n] of counts) if (n > bestN) { best = bp; bestN = n }
+  return best
+}
+function BodyPartHeader({ part }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 4px 10px' }}>
+      <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2, color: C.acc }}>{part.toUpperCase()}</div>
+      <div style={{ flex: 1, height: 1, background: C.border }} />
+    </div>
+  )
+}
+
 function buildSlots(exercises) {
   const slots = []
   const byGroup = {}
@@ -1048,7 +1108,7 @@ function OptionSlot({
   return (
     <div style={{ border: `1px dashed ${C.border}`, borderRadius: 18, padding: '10px 8px 2px', marginBottom: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 8px 8px' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub }}>{slot.label.toUpperCase()}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub }}>{slotTitle(slot.label).toUpperCase()}</div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, color: chosen ? C.acc : C.muted, border: `1px ${chosen ? 'solid' : 'dashed'} ${chosen ? C.acc : C.muted}`, borderRadius: 999, padding: '2px 8px' }}>{badge}</div>
       </div>
 
@@ -1260,8 +1320,15 @@ function SessionScreen({
 
       {/* Exercise list */}
       <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '12px 14px 12px', background: C.bg }}>
-        {slots.map(slot => slot.options.length > 1 ? (
-          <OptionSlot key={slot.key}
+        {slots.map((slot, si) => {
+          const part = slotBodyPart(slot)
+          const showPart = part && part !== (si > 0 ? slotBodyPart(slots[si - 1]) : null)
+          return (
+          <Fragment key={slot.key}>
+          {showPart && <BodyPartHeader part={part} />}
+          {slot.options.length > 1 ? (
+          <OptionSlot
+
             slot={slot}
             sessionLogs={sessionLogs}
             lastSessionLogs={lastSessionLogs}
@@ -1277,7 +1344,12 @@ function SessionScreen({
           />
         ) : (() => {
           const ex = slot.options[0]
+          const sub = exerciseSubPart(ex)
           return (
+            <>
+            {sub && sub !== part && (
+              <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: C.sub, padding: '0 8px 6px' }}>{sub.toUpperCase()}</div>
+            )}
             <ExerciseCard key={ex.id}
               ex={ex}
               sets={sessionLogs[ex.id] || []}
@@ -1289,8 +1361,12 @@ function SessionScreen({
               onSkip={() => skipExercise(ex.id)}
               supabaseSessionId={supabaseSessionId}
             />
+            </>
           )
-        })())}
+        })()}
+          </Fragment>
+          )
+        })}
 
         <button onClick={() => setShowCompleteConfirm(true)}
           disabled={loggedCount === 0}

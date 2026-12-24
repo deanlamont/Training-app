@@ -44,7 +44,7 @@ export async function loadProgramFromSupabase(userId) {
         intensifier,
         optional,
         option_group,
-        exercises ( id, name )
+        exercises ( id, name, muscle_group )
       `)
       .eq('split_day_id', day.id)
       .order('sort_order', { ascending: true })
@@ -74,6 +74,7 @@ export async function loadProgramFromSupabase(userId) {
           id: sde.short_id ?? exId,
           _exercise_id: sde.exercise_id,    // hidden — used for progression_targets writes
           name: sde.exercises?.name ?? '(unknown)',
+          muscle: sde.exercises?.muscle_group ?? undefined,   // drives the body-part headers on the session screen
           type: sde.set_type,
           sets: sde.target_sets ?? undefined,
           min: sde.target_reps_min,
